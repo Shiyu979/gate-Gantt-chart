@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SHV Gates Removal – Project Gantt</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --navy:    #1F3864;
+    --blue:    #2471A3;
+    --blue-lt: #D6EAF8;
+    --green:   #1E8449;
+    --green-lt:#D5F5E3;
+    --amber:   #E67E22;
+    --amber-lt:#FDEBD0;
+    --red:     #C0392B;
+    --slate:   #F0F4F8;
+    --border:  #DDE3EC;
+    --text:    #1A2533;
+    --muted:   #7A8899;
+    --white:   #FFFFFF;
+    --tbc:     #F5F7FA;
+    --row-h:   36px;
+    --label-w: 320px;
+    --owner-w: 130px;
+    --timeline-start: 0;   /* days from Mar 2 */
+    --timeline-days:  76;  /* Mar 2 → May 16 */
+  }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: #F7F9FC;
+    color: var(--text);
+    min-height: 100vh;
+    padding: 32px 24px 64px;
+  }
+
+  /* ── Header ─────────────────────────────────── */
+  .header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    margin-bottom: 28px;
+    padding-bottom: 20px;
+    border-bottom: 2px solid var(--navy);
+  }
+  .header-left h1 {
+    font-size: 22px;
+    font-weight: 600;
+    color: var(--navy);
+    letter-spacing: -0.3px;
+  }
+  .header-left p {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 4px;
+    font-family: 'DM Mono', monospace;
+  }
+  .legend {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .legend-dot {
+    width: 10px; height: 10px;
+    border-radius: 2px;
+  }
+
+  /* ── Gantt wrapper ──────────────────────────── */
+  .gantt-wrapper {
+    background: var(--white);
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    overflow: hidden;
+    box-shadow: 0 2px 16px rgba(31,56,100,0.06);
+  }
+
+  /* ── Column header ──────────────────────────── */
+  .col-header {
+    display: flex;
+    border-bottom: 2px solid var(--border);
+    background: var(--navy);
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  .col-label {
+    width: var(--label-w);
+    min-width: var(--label-w);
+    padding: 10px 16px;
+    font-size: 11px;
+    font-weight: 600;
+    color: rgba(255,255,255,0.7);
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    border-right: 1px solid rgba(255,255,255,0.1);
+  }
+  .col-owner {
+    width: var(--owner-w);
+    min-width: var(--owner-w);
+    padding: 10px 12px;
+    font-size: 11px;
+    font-weight: 600;
+    color: rgba(255,255,255,0.7);
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    border-right: 1px solid rgba(255,255,255,0.1);
+  }
+  .col-timeline {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* Month bands */
+  .month-bands {
+    display: flex;
+    height: 100%;
+  }
+  .month-band {
+    border-right: 1px solid rgba(255,255,255,0.1);
+    padding: 10px 8px;
+    font-size: 11px;
+    font-weight: 600;
+    color: rgba(255,255,255,0.9);
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  /* Week ticks row */
+  .week-row {
+    display: flex;
+    background: #EEF3FA;
+    border-bottom: 1px solid var(--border);
+  }
+  .week-label-spacer {
+    width: calc(var(--label-w) + var(--owner-w));
+    min-width: calc(var(--label-w) + var(--owner-w));
+    padding: 6px 16px;
+    font-size: 10px;
+    color: var(--muted);
+    border-right: 1px solid var(--border);
+    font-family: 'DM Mono', monospace;
+  }
+  .week-ticks {
+    flex: 1;
+    position: relative;
+    height: 28px;
+  }
+  .week-tick {
+    position: absolute;
+    top: 0; bottom: 0;
+    display: flex;
+    align-items: center;
+    padding-left: 4px;
+    font-size: 10px;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    border-left: 1px solid var(--border);
+  }
+
+  /* ── Row ────────────────────────────────────── */
+  .row {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    min-height: var(--row-h);
+    transition: background 0.1s;
+  }
+  .row:last-child { border-bottom: none; }
+  .row:hover { background: #F8FAFD; }
+
+  .row.phase-row {
+    background: #EEF3FA;
+    min-height: 32px;
+  }
+  .row.phase-row:hover { background: #E5EDF8; }
+  .row.milestone-row {
+    background: #FEF9F0;
+    min-height: 32px;
+  }
+  .row.milestone-row:hover { background: #FDF3E0; }
+
+  .cell-label {
+    width: var(--label-w);
+    min-width: var(--label-w);
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    border-right: 1px solid var(--border);
+    gap: 8px;
+  }
+  .task-id {
+    font-size: 10px;
+    font-family: 'DM Mono', monospace;
+    color: var(--muted);
+    min-width: 28px;
+  }
+  .task-name {
+    font-size: 12.5px;
+    color: var(--text);
+    line-height: 1.3;
+  }
+  .phase-row .task-name {
+    font-weight: 600;
+    font-size: 12px;
+    color: var(--navy);
+    letter-spacing: 0.2px;
+  }
+  .milestone-row .task-name {
+    font-weight: 600;
+    font-size: 12px;
+    color: var(--amber);
+  }
+  .tbc-badge {
+    font-size: 9px;
+    font-weight: 600;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: #FEF0D0;
+    color: #A0601A;
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .cell-owner {
+    width: var(--owner-w);
+    min-width: var(--owner-w);
+    padding: 0 12px;
+    display: flex;
+    align-items: center;
+    border-right: 1px solid var(--border);
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.3;
+  }
+
+  .cell-timeline {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* grid lines */
+  .cell-timeline::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: repeating-linear-gradient(
+      90deg,
+      transparent,
+      transparent calc(var(--week-pct) - 1px),
+      var(--border) calc(var(--week-pct) - 1px),
+      var(--border) var(--week-pct)
+    );
+    opacity: 0.5;
+    pointer-events: none;
+  }
+
+  /* ── Bar ─────────────────────────────────────── */
+  .bar {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    height: 18px;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    padding: 0 7px;
+    font-size: 10px;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: filter 0.15s, transform 0.15s;
+    cursor: default;
+  }
+  .bar:hover {
+    filter: brightness(1.08);
+    transform: translateY(-52%);
+  }
+
+  .bar.confirmed { background: var(--navy); color: white; }
+  .bar.tbc       { background: var(--blue-lt); color: var(--navy);
+                   border: 1px dashed var(--blue); }
+  .bar.milestone-bar {
+    height: 0; width: 0;
+    border-left: 10px solid transparent;
+    border-right: 10px solid transparent;
+    border-bottom: 18px solid var(--amber);
+    background: none;
+    border-radius: 0;
+    padding: 0;
+    top: 50%;
+    transform: translateY(-40%);
+  }
+  .bar.phase-bar {
+    height: 8px;
+    border-radius: 4px;
+    background: linear-gradient(90deg, var(--navy), var(--blue));
+    opacity: 0.25;
+  }
+
+  /* Today line */
+  .today-line {
+    position: absolute;
+    top: 0; bottom: 0;
+    width: 2px;
+    background: var(--red);
+    opacity: 0.7;
+    z-index: 5;
+    pointer-events: none;
+  }
+  .today-label {
+    position: absolute;
+    top: 4px;
+    font-size: 9px;
+    font-weight: 600;
+    color: var(--red);
+    font-family: 'DM Mono', monospace;
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+
+  /* tooltip */
+  .bar[data-note]:hover::after {
+    content: attr(data-note);
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--navy);
+    color: white;
+    font-size: 10px;
+    padding: 5px 9px;
+    border-radius: 5px;
+    white-space: nowrap;
+    z-index: 100;
+    pointer-events: none;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+  }
+
+  /* ── Footer ─────────────────────────────────── */
+  .footer {
+    margin-top: 20px;
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <h1>SHV Gates Removal &amp; F&amp;B Terrace — Project Plan</h1>
+    <p>Shanghai Bicester Village · Mar – May 2026</p>
+  </div>
+  <div class="legend">
+    <div class="legend-item">
+      <div class="legend-dot" style="background:#1F3864"></div>
+      Confirmed
+    </div>
+    <div class="legend-item">
+      <div class="legend-dot" style="background:#D6EAF8;border:1px dashed #2471A3"></div>
+      TBC
+    </div>
+    <div class="legend-item">
+      <div class="legend-dot" style="background:#E67E22"></div>
+      Milestone
+    </div>
+    <div class="legend-item">
+      <div class="legend-dot" style="background:#C0392B"></div>
+      Today
+    </div>
+  </div>
+</div>
+
+<div class="gantt-wrapper" id="gantt"></div>
+
+<div class="footer">
+  <span>Generated from SHV_Gates_Gantt.json</span>
+  <span id="gen-date"></span>
+</div>
+
+<script>
+const DATA = [
+  {"id":"0","type":"phase","name":"Phase 0 · Kick-off & Planning","owner":"All","start":"2026-03-02","end":"2026-03-02","style":"confirmed"},
+  {"id":"0.1","type":"task","name":"Kick-off Meeting","owner":"Shiyu / Dario","start":"2026-03-02","end":"2026-03-02","style":"confirmed"},
+  {"id":"0.2","type":"task","name":"Village Map – Location & Subject Annotation","owner":"Dario / OPS","start":"2026-03-02","end":"2026-03-02","style":"tbc","note":"Deliverable: annotated village map"},
+  {"id":"0.M","type":"milestone","name":"★ Planning Package Complete","owner":"Shiyu","start":"2026-03-03","end":"2026-03-03","style":"milestone"},
+  {"id":"1","type":"phase","name":"Phase 1 · Design & Prefab Preparation","owner":"RD","start":"2026-04-20","end":"2026-05-11","style":"confirmed"},
+  {"id":"1.1","type":"task","name":"Gate Removal Detailed Design / Drawings","owner":"RD","start":"2026-04-20","end":"2026-04-24","style":"tbc","note":"Duration TBC from RD"},
+  {"id":"1.2","type":"task","name":"Gate Prefabrication in Factory","owner":"RD / Supplier","start":"2026-04-27","end":"2026-05-11","style":"tbc","note":"Duration TBC from RD"},
+  {"id":"1.M","type":"milestone","name":"★ Prefab & Procurement Ready","owner":"RD","start":"2026-05-12","end":"2026-05-12","style":"milestone"},
+  {"id":"2","type":"phase","name":"Phase 2 · F&B Terrace Design & Preparation","owner":"F&B / Neal / Zikky","start":"2026-03-03","end":"2026-05-11","style":"confirmed"},
+  {"id":"2.1","type":"task","name":"龙味馆 Terrace – Design Development","owner":"F&B / Design","start":"2026-03-03","end":"2026-04-10","style":"tbc","note":"Currently in design; target completion May"},
+  {"id":"2.2","type":"task","name":"Momenti Terrace – Design Development","owner":"F&B / Design","start":"2026-03-03","end":"2026-04-10","style":"tbc","note":"Currently in design; target completion May"},
+  {"id":"2.3","type":"task","name":"Off-site Terrace Fabrication / FF&E","owner":"F&B + Neal + Zikky","start":"2026-04-08","end":"2026-05-11","style":"tbc","note":"Duration TBC from F&B + Neal + Zikky"},
+  {"id":"2.M","type":"milestone","name":"★ Terrace Ready for Install","owner":"F&B / Neal","start":"2026-05-12","end":"2026-05-12","style":"milestone"},
+  {"id":"3","type":"phase","name":"Phase 3 · On-site Gate Removal & Civil","owner":"OPS / RD","start":"2026-05-11","end":"2026-05-14","style":"confirmed"},
+  {"id":"3.1","type":"task","name":"Site Hoarding & Safety Setup","owner":"OPS","start":"2026-05-11","end":"2026-05-13","style":"tbc"},
+  {"id":"3.2","type":"task","name":"Gate Removal – Demolition","owner":"OPS / RD","start":"2026-05-13","end":"2026-05-14","style":"tbc","note":"Duration TBC from OPS + RD"},
+  {"id":"3.3","type":"task","name":"New Gate Installation","owner":"OPS / RD","start":"2026-05-14","end":"2026-05-14","style":"tbc","note":"1 day on-site installation"},
+  {"id":"3.M","type":"milestone","name":"★ Civil Works Complete","owner":"OPS","start":"2026-05-15","end":"2026-05-15","style":"milestone"},
+  {"id":"4","type":"phase","name":"Phase 4 · F&B Terrace On-site Installation","owner":"F&B / OPS","start":"2026-05-14","end":"2026-05-15","style":"confirmed"},
+  {"id":"4.1","type":"task","name":"龙味馆 Terrace – On-site Setup","owner":"—","start":"2026-05-14","end":"2026-05-14","style":"tbc"},
+  {"id":"4.2","type":"task","name":"Momenti Terrace – On-site Setup","owner":"—","start":"2026-05-14","end":"2026-05-14","style":"tbc"},
+  {"id":"4.4","type":"task","name":"Snagging & Inspection","owner":"Shiyu / OPS","start":"2026-05-14","end":"2026-05-15","style":"tbc"},
+  {"id":"4.M","type":"milestone","name":"★ PROJECT COMPLETE / Handover","owner":"Shiyu","start":"2026-05-16","end":"2026-05-16","style":"milestone"}
+];
+
+// ── Timeline config ────────────────────────────
+const T_START = new Date('2026-03-02');
+const T_END   = new Date('2026-05-17');
+const TOTAL_DAYS = (T_END - T_START) / 86400000;
+
+function dayOffset(dateStr) {
+  return (new Date(dateStr) - T_START) / 86400000;
+}
+function pct(d) { return (d / TOTAL_DAYS * 100).toFixed(4) + '%'; }
+
+// ── Month bands ────────────────────────────────
+function buildMonths() {
+  const months = [];
+  let cur = new Date(T_START);
+  while (cur < T_END) {
+    const y = cur.getFullYear(), m = cur.getMonth();
+    const monthEnd = new Date(y, m + 1, 1);
+    const end = monthEnd < T_END ? monthEnd : T_END;
+    const startOff = dayOffset(cur.toISOString().slice(0,10));
+    const endOff   = dayOffset(end.toISOString().slice(0,10));
+    months.push({
+      label: cur.toLocaleString('en-US', {month:'short', year:'numeric'}),
+      startPct: pct(startOff),
+      widthPct: pct(endOff - startOff)
+    });
+    cur = monthEnd;
+  }
+  return months;
+}
+
+// ── Week ticks ─────────────────────────────────
+function buildWeeks() {
+  const ticks = [];
+  let cur = new Date(T_START);
+  // align to Monday
+  const day = cur.getDay();
+  if (day !== 1) cur.setDate(cur.getDate() + (1 - day + 7) % 7);
+  while (cur < T_END) {
+    const off = dayOffset(cur.toISOString().slice(0,10));
+    if (off >= 0) {
+      ticks.push({
+        label: cur.toLocaleString('en-US', {month:'numeric', day:'numeric'}),
+        pct: pct(off)
+      });
+    }
+    cur.setDate(cur.getDate() + 7);
+  }
+  return ticks;
+}
+
+// ── Today line ─────────────────────────────────
+function todayPct() {
+  const today = new Date();
+  today.setHours(0,0,0,0);
+  const off = dayOffset(today.toISOString().slice(0,10));
+  if (off < 0 || off > TOTAL_DAYS) return null;
+  return pct(off);
+}
+
+// ── Render ──────────────────────────────────────
+const gantt = document.getElementById('gantt');
+const months = buildMonths();
+const weeks  = buildWeeks();
+const tp = todayPct();
+const weekPct = pct(7);
+
+// Column header
+const hdr = document.createElement('div');
+hdr.className = 'col-header';
+hdr.innerHTML = `
+  <div class="col-label">Task</div>
+  <div class="col-owner">Owner</div>
+  <div class="col-timeline" style="height:40px">
+    <div class="month-bands" style="height:100%">
+      ${months.map(m => `
+        <div class="month-band" style="width:${m.widthPct};flex-shrink:0">
+          ${m.label}
+        </div>`).join('')}
+    </div>
+  </div>`;
+gantt.appendChild(hdr);
+
+// Week row
+const weekRow = document.createElement('div');
+weekRow.className = 'week-row';
+weekRow.innerHTML = `
+  <div class="week-label-spacer">Week starting</div>
+  <div class="week-ticks">
+    ${weeks.map(w => `
+      <div class="week-tick" style="left:${w.pct}">
+        ${w.label}
+      </div>`).join('')}
+    ${tp ? `<div class="today-line" style="left:${tp}">
+              <div class="today-label" style="left:${tp}">TODAY</div>
+            </div>` : ''}
+  </div>`;
+gantt.appendChild(weekRow);
+
+// Rows
+DATA.forEach(item => {
+  const row = document.createElement('div');
+  row.className = `row ${item.type === 'phase' ? 'phase-row' : item.type === 'milestone' ? 'milestone-row' : ''}`;
+
+  const startOff = dayOffset(item.start);
+  const endOff   = dayOffset(item.end) + 1; // inclusive end
+  const barLeft  = pct(Math.max(0, startOff));
+  const barWidth = pct(Math.max(0.8, endOff - startOff));
+
+  let barClass = item.type === 'milestone' ? 'bar milestone-bar'
+               : item.type === 'phase'     ? 'bar phase-bar'
+               : `bar ${item.style}`;
+
+  const noteAttr = item.note ? `data-note="${item.note.replace(/"/g,"'")}"` : '';
+
+  const isTBC = item.style === 'tbc' && item.type === 'task';
+
+  row.innerHTML = `
+    <div class="cell-label">
+      <span class="task-id">${item.id}</span>
+      <span class="task-name">${item.name}</span>
+      ${isTBC ? '<span class="tbc-badge">TBC</span>' : ''}
+    </div>
+    <div class="cell-owner">${item.owner || '—'}</div>
+    <div class="cell-timeline" style="--week-pct:${weekPct}">
+      ${tp ? `<div class="today-line" style="left:${tp}"></div>` : ''}
+      <div class="${barClass}"
+           style="left:${barLeft}; width:${item.type==='milestone'?'auto':barWidth};"
+           ${noteAttr}></div>
+    </div>`;
+  gantt.appendChild(row);
+});
+
+// Footer date
+document.getElementById('gen-date').textContent =
+  'Exported ' + new Date().toLocaleDateString('en-GB', {day:'numeric',month:'short',year:'numeric'});
+</script>
+</body>
+</html>
